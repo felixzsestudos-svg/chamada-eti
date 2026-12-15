@@ -244,7 +244,7 @@ body[data-tema="escuro"] .linha-selecionada td{background:rgba(74,144,217,.15)!i
   </div>
   <div class="acoes">
     <div class="tema-selector" id="temaSelector"></div>
-    <span id="syncStatus" class="sync-badge local" title="Status de sincronização">🔵 Local</span>
+    <button onclick="abrirNuvem()" id="syncStatus" class="sync-badge local" title="Status de sincronização">☁ Nuvem</button>
     <button onclick="exportarBackup()" title="Exportar backup">💾</button>
     <label class="btn" style="cursor:pointer" title="Restaurar backup">📂
       <input type="file" accept=".json" onchange="importarBackup(event)" style="display:none">
@@ -443,9 +443,9 @@ body[data-tema="escuro"] .linha-selecionada td{background:rgba(74,144,217,.15)!i
     </div>
 
     <div class="card">
-      <h2>☁️ Sincronização em Nuvem (GitHub)</h2>
+      <h2>☁️ Sincronização em Nuvem (Supabase)</h2>
       <div id="syncInfo" style="font-size:13px;color:var(--txt2);line-height:1.8;">
-        Carregando informações...
+        Use o botão Nuvem no topo da página.
       </div>
     </div>
 
@@ -640,7 +640,7 @@ async function init(){
     gerarDadosIniciais();
   }
   garantir();
-  if(state.usuarios.length){ importarListasETI(); aplicarNotasHipoteticasETI(); aplicarReprovacaoHipoteticaETI(); aplicarRecuperacaoHipoteticaETI(); }
+  if(state.usuarios.length){ importarListasETI(); }
 
   const sSalva = localStorage.getItem(SESSION_KEY);
   if(sSalva){
@@ -721,83 +721,6 @@ function importarListasETI(){
 }
 const DISCIPLINAS_ETI = ["Português", "Matemática", "Ciências", "História", "Geografia", "Inglês", "Artes", "Educação Física", "Ensino Religioso"];
 
-/* NOTAS FICTÍCIAS PARA DEMONSTRAÇÃO — não representam avaliações reais.
-   Preenche os quatro bimestres, sem sobrescrever notas já lançadas. */
-function aplicarNotasHipoteticasETI(){
-  if(state.notasHipoteticasETI2026) return;
-  const bimestres=["b1","b2","b3","b4"];
-  state.notas.forEach(n=>{
-    bimestres.forEach((b,i)=>{
-      if(n[b]===null || n[b]===undefined || n[b]==="")
-        n[b]=Math.round((4.0+Math.random()*6.0)*10)/10;
-    });
-  });
-  state.notasHipoteticasETI2026=true;
-  salvar();
-}
-
-
-/* REPROVAÇÃO HIPOTÉTICA PARA DEMONSTRAÇÃO.
-   Aproximadamente 27% dos alunos ficam com média geral inferior à média mínima
-   de recuperação. As notas são variadas e não representam resultados reais. */
-function aplicarReprovacaoHipoteticaETI(){
-  if(state.reprovacaoHipoteticaETI2026) return;
-  const alunos=[...state.alunos];
-  if(!alunos.length) return;
-
-  const quantidade=Math.round(alunos.length*0.27);
-  const embaralhados=[...alunos].sort(()=>Math.random()-0.5);
-  const reprovados=new Set(embaralhados.slice(0,quantidade).map(a=>a.id));
-
-  state.notas.forEach(n=>{
-    const campos=["b1","b2","b3","b4"];
-    campos.forEach(campo=>{
-      const atual=Number(n[campo]);
-      if(reprovados.has(n.alunoId)){
-        n[campo]=Math.round((1.0+Math.random()*2.8)*10)/10;
-      }else if(!Number.isFinite(atual) || atual<state.config.mediaRecup){
-        n[campo]=Math.round((4.1+Math.random()*5.9)*10)/10;
-      }
-    });
-  });
-
-  state.alunosReprovadosHipoteticos=[...reprovados];
-  state.reprovacaoHipoteticaETI2026=true;
-  salvar();
-}
-
-
-/* RECUPERAÇÃO HIPOTÉTICA PARA DEMONSTRAÇÃO.
-   Define aproximadamente 32% dos alunos em recuperação, sem sobrepor
-   os alunos já selecionados como reprovados. */
-function aplicarRecuperacaoHipoteticaETI(){
-  if(state.recuperacaoHipoteticaETI2026) return;
-  const alunos=[...state.alunos];
-  if(!alunos.length) return;
-
-  const idsReprovados=new Set(state.alunosReprovadosHipoteticos || []);
-  const elegiveis=alunos.filter(a=>!idsReprovados.has(a.id));
-  const quantidade=Math.min(elegiveis.length,Math.round(alunos.length*0.32));
-  const embaralhados=[...elegiveis].sort(()=>Math.random()-0.5);
-  const emRecuperacao=new Set(embaralhados.slice(0,quantidade).map(a=>a.id));
-
-  state.notas.forEach(n=>{
-    const campos=["b1","b2","b3","b4"];
-    campos.forEach(campo=>{
-      if(idsReprovados.has(n.alunoId)) return;
-      if(emRecuperacao.has(n.alunoId)){
-        n[campo]=Math.round((4.0+Math.random()*0.9)*10)/10;
-      }else{
-        n[campo]=Math.round((5.0+Math.random()*5.0)*10)/10;
-      }
-    });
-  });
-
-  state.alunosEmRecuperacaoHipoteticos=[...emRecuperacao];
-  state.recuperacaoHipoteticaETI2026=true;
-  salvar();
-}
-
 /* ============================================================
    LOGIN / SESSÃO
 ============================================================ */
@@ -842,9 +765,6 @@ async function criarAdmin(){
   });
 
   importarListasETI();
-  aplicarNotasHipoteticasETI();
-  aplicarReprovacaoHipoteticaETI();
-  aplicarRecuperacaoHipoteticaETI();
   salvar();
   sessao = { userId: 1 };
   salvarSessao();
@@ -874,6 +794,7 @@ function salvarSessao(){
 
 function fazerLogout(){
   if(!confirm("Deseja sair?")) return;
+  sairNuvem();
   sessao = null;
   localStorage.removeItem(SESSION_KEY);
   alunosSelecionados.clear();
@@ -2482,7 +2403,7 @@ function atualizarSwatches(){
 function atualizarSyncInfo(){
   const el = document.getElementById('syncInfo');
   if(!el) return;
-  const st = window.__syncState || { modo:"local", mensagem:"Sincronização não configurada." };
+  const st = window.__syncState || { modo:"local", mensagem:"Use o botão Nuvem para enviar ou receber uma turma por vez." };
   el.innerHTML = st.mensagem;
 }
 function setSyncBadge(modo, texto){
@@ -2562,240 +2483,24 @@ document.getElementById('tabelaLancamentos').addEventListener('keydown', (e) => 
 });
 </script>
 
-<!-- ============================================================
-     MÓDULO DE SINCRONIZAÇÃO COM GITHUB
-     ─────────────────────────────────────────────────────────────
-     ⚠️ AVISO DE SEGURANÇA:
-     O token do GitHub ficará visível no código-fonte do site.
-     Use um token fine-grained com escopo APENAS deste repositório
-     e permissão APENAS de "Contents: Read and write".
-     Se o token vazar, revogue imediatamente em:
-     https://github.com/settings/tokens?type=beta
-============================================================ -->
-<script type="module">
-  // ========================================================
-  //  🔧 CONFIGURAÇÃO — substitua pelos seus dados
-  // ========================================================
-  const GH_CONFIG = {
-    owner:  "SEU_USUARIO",
-    repo:   "NOME_DO_REPOSITORIO",
-    path:   "dados.json",
-    branch: "main",
-    token:  "github_pat_xxxxxxxxxxxx",
-    pollSegundos: 15
-  };
-
-  const configurado = !GH_CONFIG.owner.includes("SEU_USUARIO")
-                   && !GH_CONFIG.token.includes("github_pat_xxxxxxxxxxxx");
-
-  window.__syncState = {
-    modo: "local",
-    mensagem: `
-      <p><strong>Modo:</strong> 🔵 Somente local (localStorage)</p>
-      <p>Para ativar a sincronização via GitHub, preencha o objeto
-      <code>GH_CONFIG</code> no final do arquivo HTML.</p>
-      <p>Sem isso, os dados ficam salvos apenas neste navegador.</p>
-    `
-  };
-
-  function aplicarBadgeUI(){
-    const st = window.__syncState;
-    if(typeof setSyncBadge === "function"){
-      const txt = st.modo === "online"  ? "🟢 Sincronizado"
-                : st.modo === "syncing" ? "🟡 Sincronizando…"
-                : st.modo === "offline" ? "🔴 Offline"
-                : "🔵 Local";
-      setSyncBadge(st.modo, txt);
-    }
-    if(typeof atualizarSyncInfo === "function") atualizarSyncInfo();
-  }
-  aplicarBadgeUI();
-
-  if(!configurado){
-    console.warn("[GitHub Sync] GH_CONFIG não preenchido — sincronização desativada.");
-    window.iniciarSync = () => {};
-  } else {
-
-    function b64Encode(str){
-      const bytes = new TextEncoder().encode(str);
-      let bin = "";
-      bytes.forEach(b => bin += String.fromCharCode(b));
-      return btoa(bin);
-    }
-    function b64Decode(b64){
-      const bin = atob(b64.replace(/\s/g, ""));
-      const bytes = new Uint8Array(bin.length);
-      for(let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new TextDecoder().decode(bytes);
-    }
-
-    const API = `https://api.github.com/repos/${GH_CONFIG.owner}/${GH_CONFIG.repo}/contents/${GH_CONFIG.path}`;
-    const HEADERS = {
-      "Authorization": `Bearer ${GH_CONFIG.token}`,
-      "Accept": "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2022-11-28"
-    };
-
-    let ultimoSha = null;
-    let ultimoEtag = null;
-    let sincronizando = false;
-    let timerPoll = null;
-    let timerDebounce = null;
-    let alteracoesPendentes = false;
-
-    async function lerRemoto(){
-      const headers = { ...HEADERS };
-      if(ultimoEtag) headers["If-None-Match"] = ultimoEtag;
-
-      const resp = await fetch(`${API}?ref=${GH_CONFIG.branch}&t=${Date.now()}`, { headers });
-
-      if(resp.status === 304) return { mudou: false };
-      if(resp.status === 404) return { mudou: true, novo: true, sha: null, dados: null };
-      if(!resp.ok) throw new Error(`GET ${resp.status}: ${resp.statusText}`);
-
-      ultimoEtag = resp.headers.get("ETag");
-      const json = await resp.json();
-      ultimoSha = json.sha;
-      const texto = b64Decode(json.content || "");
-      let dados = null;
-      try{ dados = JSON.parse(texto); }catch(e){ dados = null; }
-      return { mudou: true, sha: json.sha, dados };
-    }
-
-    async function gravarRemoto(estado){
-      const conteudo = JSON.stringify(estado, null, 2);
-      const body = {
-        message: `sync: atualização automática ${new Date().toISOString()}`,
-        content: b64Encode(conteudo),
-        branch:  GH_CONFIG.branch
-      };
-      if(ultimoSha) body.sha = ultimoSha;
-
-      const resp = await fetch(API, {
-        method: "PUT",
-        headers: { ...HEADERS, "Content-Type": "application/json" },
-        body: JSON.stringify(body)
-      });
-
-      if(resp.status === 409){
-        const r = await lerRemoto();
-        if(r.sha) ultimoSha = r.sha;
-        throw new Error("409 Conflict — tentando novamente na próxima alteração");
-      }
-      if(!resp.ok){
-        const err = await resp.json().catch(() => ({}));
-        throw new Error(`PUT ${resp.status}: ${err.message || resp.statusText}`);
-      }
-
-      const json = await resp.json();
-      ultimoSha = json.content?.sha || null;
-      ultimoEtag = null;
-      return true;
-    }
-
-    window.__salvarHook = (estado) => {
-      if(sincronizando) return;
-      alteracoesPendentes = true;
-
-      window.__syncState.modo = "syncing";
-      window.__syncState.mensagem = `<p><strong>Modo:</strong> 🟡 Agendando gravação…</p>`;
-      aplicarBadgeUI();
-
-      clearTimeout(timerDebounce);
-      timerDebounce = setTimeout(async () => {
-        try{
-          await gravarRemoto(estado);
-          alteracoesPendentes = false;
-          window.__syncState.modo = "online";
-          window.__syncState.mensagem = `
-            <p><strong>Modo:</strong> 🟢 Sincronizado via GitHub</p>
-            <p>Repositório: <code>${GH_CONFIG.owner}/${GH_CONFIG.repo}</code></p>
-            <p>Arquivo: <code>${GH_CONFIG.path}</code></p>
-            <p>Branch: <code>${GH_CONFIG.branch}</code></p>
-            <p>Última gravação: ${new Date().toLocaleString('pt-BR')}</p>
-            <p>Este dispositivo está sincronizado com todos os outros que usam
-            o mesmo repositório.</p>
-          `;
-          aplicarBadgeUI();
-        }catch(err){
-          console.warn("[GitHub Sync] Falha ao gravar:", err);
-          window.__syncState.modo = "offline";
-          window.__syncState.mensagem = `
-            <p><strong>Modo:</strong> 🔴 Falha ao gravar</p>
-            <p>Não foi possível gravar no GitHub. Os dados continuam salvos
-            localmente e serão reenviados na próxima alteração.</p>
-            <p><small>${err.message}</small></p>
-          `;
-          aplicarBadgeUI();
-        }
-      }, 4000);
-    };
-
-    async function verificarRemoto(){
-      if(sincronizando) return;
-      try{
-        const r = await lerRemoto();
-        if(!r.mudou) return;
-
-        if(r.novo){
-          const estadoAtual = window.__getEstadoAtual?.();
-          if(estadoAtual) await gravarRemoto(estadoAtual);
-          window.__syncState.modo = "online";
-          aplicarBadgeUI();
-          return;
-        }
-
-        if(!r.dados) return;
-
-        const localStr  = JSON.stringify(window.__getEstadoAtual?.() || {});
-        const remotoStr = JSON.stringify(r.dados);
-        if(localStr === remotoStr) return;
-
-        sincronizando = true;
-        try{
-          window.aplicarEstadoRemoto(r.dados);
-        }finally{
-          sincronizando = false;
-        }
-        window.__syncState.modo = "online";
-        aplicarBadgeUI();
-      }catch(err){
-        console.warn("[GitHub Sync] Erro no polling:", err);
-      }
-    }
-
-    window.iniciarSync = () => {
-      if(timerPoll) return;
-      verificarRemoto();
-      timerPoll = setInterval(verificarRemoto, Math.max(10, GH_CONFIG.pollSegundos) * 1000);
-
-      window.__syncState.modo = "online";
-      window.__syncState.mensagem = `
-        <p><strong>Modo:</strong> 🟢 Conectado ao GitHub</p>
-        <p>Repositório: <code>${GH_CONFIG.owner}/${GH_CONFIG.repo}</code></p>
-        <p>Polling a cada <strong>${GH_CONFIG.pollSegundos}s</strong>.</p>
-        <p>Alterações feitas em outro dispositivo aparecerão aqui em até
-        ${GH_CONFIG.pollSegundos}s.</p>
-      `;
-      aplicarBadgeUI();
-    };
-
-    window.addEventListener('online', () => {
-      if(window.__syncState.modo === "offline" && alteracoesPendentes){
-        const estadoAtual = window.__getEstadoAtual?.();
-        if(estadoAtual) window.__salvarHook(estadoAtual);
-      }
-    });
-    window.addEventListener('offline', () => {
-      window.__syncState.modo = "offline";
-      window.__syncState.mensagem = `
-        <p><strong>Modo:</strong> 🔴 Offline</p>
-        <p>Sem conexão. As alterações continuam locais e serão enviadas
-        quando a rede voltar.</p>
-      `;
-      aplicarBadgeUI();
-    });
-  }
-</script>
-</body>
-</html>
+<dialog id="nuvem" style="margin:auto;width:min(440px,94vw);padding:24px;border:0;border-radius:16px;color:#183952">
+<form method="dialog"><button style="float:right" aria-label="Fechar">✕</button></form>
+<h2>Diário na nuvem</h2>
+<p style="margin:12px 0">Sincronização manual por turma. Receba antes de editar e envie ao terminar. Use apenas dispositivos de confiança.</p>
+<div id="conexao">
+<details id="projeto"><summary>Configurar Supabase</summary>
+<label>URL do projeto<input id="urlDb" type="url" placeholder="https://xxxx.supabase.co"></label>
+<label>Chave pública<input id="chaveDb" placeholder="sb_publishable_…"></label>
+<a href="https://github.com/felixzsestudos-svg/chamada-eti#readme" target="_blank" rel="noopener">Instruções de configuração</a></details>
+<label>E-mail do professor<input id="emailDb" type="email"></label>
+<label>Senha do Supabase<input id="senhaDb" type="password" autocomplete="off"></label>
+<button class="btn" id="entrarDb">Conectar</button></div>
+<div id="acoesDb" hidden><label>Turma e ano<select id="turmaDb"></select></label>
+<button class="btn" id="receberDb">Receber</button>
+<button class="btn" id="enviarDb">Enviar</button>
+<button class="btn" id="sairDb">Desconectar</button></div>
+<p id="resultadoDb" role="status" style="margin-top:16px"></p>
+</dialog>
+<style>#nuvem::backdrop{background:#132c46aa}#nuvem input,#nuvem select{display:block;width:100%;padding:9px;margin:4px 0 14px;border:1px solid #bacbd6;border-radius:6px}#nuvem label{display:block;margin-top:12px}#nuvem summary{cursor:pointer}</style>
+<script src="nuvem.js"></script>
+</body></html>
