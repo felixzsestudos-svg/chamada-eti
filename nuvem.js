@@ -4,9 +4,9 @@ let contaDb;
 const turmaChave = t => state.config.ano + ' | ' + t.nome;
 function abrirNuvem(){
   if(!sessao) return;
-  ui('urlDb').value=localStorage.etiUrl||'';
-  ui('chaveDb').value=localStorage.etiChave||'';
-  ui('projeto').open=!localStorage.etiUrl;
+  ui('urlDb').value=localStorage.etiUrl||'https://ijctspglatrqgzuodcfz.supabase.co';
+  ui('chaveDb').value=localStorage.etiChave||'sb_publishable_rPG1rGl0DdDLV21Yri9Lww_pWzZDOdt';
+  ui('projeto').open=false;
   if(contaDb) listarTurmasDb();
   ui('nuvem').showModal();
 }
