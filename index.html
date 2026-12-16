@@ -201,6 +201,11 @@ body[data-tema="escuro"] .linha-selecionada td{background:rgba(74,144,217,.15)!i
   .boletim-rodape{grid-template-columns:1fr}
   .login-box{padding:28px 24px}
 }
+.selo-superacao{display:inline-grid;place-items:center;width:18px;height:18px;flex:none;margin-right:5px;vertical-align:middle;border-radius:3px;background:#c51f2d;color:white;font:bold 12px/1 Arial,sans-serif;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.nome-superacao{display:flex;align-items:center}
+.nome-superacao input{min-width:0;flex:1}
+label.opcao-superacao{display:flex;align-items:center;gap:6px;margin:3px 0 0;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:normal}
+.opcao-superacao input{margin:0;width:15px;height:15px;accent-color:#c51f2d}
 </style>
 <style>
 .login-screen{overflow:auto;align-items:flex-start}
@@ -349,7 +354,7 @@ body:has(#lancamentos.ativa) .barra-filtro{display:none}
       <div class="filtros">
         <label>Turma<select id="turmaLanc" onchange="mudarTurmaAtiva(this.value)"></select></label>
         <label>Buscar estudante<input type="search" id="buscaAlunoLanc" placeholder="Digite o nome" oninput="filtrarAlunosLanc()"></label>
-        <label>Estudante<select id="selAlunoLanc" onchange="renderLancamentos()"></select></label>
+        <label>Estudante<span class="nome-superacao"><span id="seloLanc"></span><select id="selAlunoLanc" onchange="renderLancamentos()"></select></span></label>
         <button class="btn secundario" id="antLanc" aria-label="Estudante anterior" onclick="navegarLanc(-1)">◀</button>
         <span id="posLanc" aria-live="polite"></span>
         <button class="btn secundario" id="proxLanc" aria-label="Próximo estudante" onclick="navegarLanc(1)">▶</button>
@@ -1527,6 +1532,7 @@ function navegarLanc(delta){
 ============================================================ */
 function renderLancamentos(){
   const lista=ui('selAlunoLanc');
+  ui('seloLanc').innerHTML=seloSuperacao(state.alunos.find(a=>a.id===Number(lista.value)));
   const pos=lista.value?lista.selectedIndex+1:0;
   ui('posLanc').textContent=pos+' de '+(pos?lista.length:0);
   ui('antLanc').disabled=pos<=1;
@@ -1731,6 +1737,22 @@ function importarAlunos(){
     + (ignorados ? `\n⚠️ ${ignorados} nome(s) duplicado(s) ignorado(s).` : ""));
 }
 
+// Campo de ficha individual no formato aceito pelo sincronizador.
+function participaSuperacao(a){ return a?.fichas?.superacao_0_0 === '1'; }
+function seloSuperacao(a){
+  return participaSuperacao(a) ? '<span class="selo-superacao" role="img" aria-label="Projeto Superação" title="Projeto Superação">S</span>' : '';
+}
+function marcarSuperacao(id, ativo){
+  const a=state.alunos.find(x=>x.id===id);
+  if(!a || !ehAdmin() || !possoVerTurma(a.turmaId)) return;
+  a.fichas ||= {};
+  if(ativo) a.fichas.superacao_0_0='1';
+  else delete a.fichas.superacao_0_0;
+  salvar();
+  carregarFiltrosHistorico();
+  renderTudo();
+  document.getElementById('superacao-'+id)?.focus({preventScroll:true});
+}
 function renomearAluno(id, novo){
   novo = capitalizarNome(novo);
   if(!novo) return;
@@ -1867,9 +1889,10 @@ function renderAlunos(){
       </td>` : ''}
       <td>${i+1}</td>
       <td>
-        ${admin
+        <div class="nome-superacao">${seloSuperacao(a)}${admin
           ? `<input type="text" value="${a.nome}" onchange="renomearAluno(${a.id},this.value)">`
-          : `<strong>${a.nome}</strong>`}
+          : `<strong>${a.nome}</strong>`}</div>
+        ${admin ? `<label class="opcao-superacao"><input type="checkbox" id="superacao-${a.id}" ${participaSuperacao(a)?"checked":""} onchange="marcarSuperacao(${a.id},this.checked)">Projeto Superação</label>` : ""}
       </td>
       <td>
         ${admin
@@ -1985,19 +2008,19 @@ function renderDestaques(){
   if(topAluno) cards.push(`
     <div class="destaque"><div class="icone">🥇</div>
       <div><div class="titulo">Top Aluno${fDisc!=="todas"?` (${fDisc})`:""}</div>
-        <div class="nome">${topAluno.nome}</div>
+        <div class="nome">${seloSuperacao(topAluno)}${topAluno.nome}</div>
         <div class="detalhe">Média: ${topMedia.toFixed(1)}</div></div>
     </div>`);
   if(evoluiu && evolucao > 0) cards.push(`
     <div class="destaque"><div class="icone">📈</div>
       <div><div class="titulo">Maior Evolução</div>
-        <div class="nome">${evoluiu.aluno.nome}</div>
+        <div class="nome">${seloSuperacao(evoluiu.aluno)}${evoluiu.aluno.nome}</div>
         <div class="detalhe">+${evoluiu.dif.toFixed(1)} do 1º ao 4º</div></div>
     </div>`);
   if(maisFaltas && faltasMax > 0) cards.push(`
     <div class="destaque"><div class="icone">⚠️</div>
       <div><div class="titulo">Mais Faltas</div>
-        <div class="nome">${maisFaltas.nome}</div>
+        <div class="nome">${seloSuperacao(maisFaltas)}${maisFaltas.nome}</div>
         <div class="detalhe">${faltasMax} faltas</div></div>
     </div>`);
 
@@ -2011,7 +2034,7 @@ function renderRanking(){
   const visiveis = alunosVisiveis();
   const fDisc = state.disciplinaFiltro;
   const dados = visiveis.map(a=>({
-    nome:a.nome, turma:getTurma(a.turmaId)?.nome||"",
+    aluno:a, nome:a.nome, turma:getTurma(a.turmaId)?.nome||"",
     media: mediaAlunoFiltro(a.id), id: a.id
   })).filter(d=>d.media !== null).sort((a,b)=>b.media-a.media);
 
@@ -2032,7 +2055,7 @@ function renderRanking(){
     return `<tr style="cursor:pointer;" title="Clique para ver a evolução bimestral"
                 onclick="abrirEvolucaoAluno(${d.id})">
       <td><strong>${medalha}</strong></td>
-      <td>${d.nome}</td>
+      <td>${seloSuperacao(d.aluno)}${d.nome}</td>
       <td><span style="font-size:11px;color:var(--txt2)">${d.turma}</span></td>
       <td><strong>${d.media.toFixed(1)}</strong></td>
       <td>${bateuTodas?`<span class="badge meta">✓</span>`:`<span class="badge alerta">✗</span>`}</td>
@@ -2187,7 +2210,7 @@ function abrirBoletim(alunoId){
       <div class="info-escola">Ensino Fundamental 2<br>Brasília/DF</div>
     </div>
     <div class="boletim-aluno">
-      <div class="campo"><strong>Aluno</strong><span>${a.nome}</span></div>
+      <div class="campo"><strong>Aluno</strong><span>${seloSuperacao(a)}${a.nome}</span></div>
       <div class="campo"><strong>Turma</strong><span>${turma}</span></div>
       <div class="campo"><strong>Prof. Resp.</strong><span>${professor}</span></div>
       <div class="campo"><strong>Ano</strong><span>${state.config.ano}</span></div>
@@ -2503,5 +2526,5 @@ document.getElementById('tabelaLancamentos').addEventListener('keydown', (e) => 
 <style>#nuvem::backdrop{background:#132c46aa}#nuvem input,#nuvem select{display:block;width:100%;padding:9px;margin:4px 0 14px;border:1px solid #bacbd6;border-radius:6px}#nuvem label{display:block;margin-top:12px}#nuvem summary{cursor:pointer}</style>
 <script src="nuvem.js?v=tabelas1"></script>
 <script src="contas.js?v=3"></script>
-<script src="tabelas.js?v=1"></script>
+<script src="tabelas.js?v=superacao1"></script>
 </body></html>
