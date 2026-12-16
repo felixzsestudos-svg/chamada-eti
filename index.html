@@ -206,6 +206,14 @@ body[data-tema="escuro"] .linha-selecionada td{background:rgba(74,144,217,.15)!i
 .nome-superacao input{min-width:0;flex:1}
 label.opcao-superacao{display:flex;align-items:center;gap:6px;margin:3px 0 0;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:normal}
 .opcao-superacao input{margin:0;width:15px;height:15px;accent-color:#c51f2d}
+#relatorios .filtros,#listasRel li div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#relatorios label{display:flex;align-items:center;gap:7px;max-width:100%}
+#relatorios input,#relatorios select{width:auto;min-width:0}
+#resumoRel{margin-top:14px;color:var(--txt2)}
+#listasRel ol{padding-left:2em}
+#listasRel li{padding:9px 0 9px 5px;border-bottom:1px solid var(--borda)}
+#listasRel li div{justify-content:space-between;flex-wrap:nowrap}
+#listasRel li div>span{overflow-wrap:anywhere}
 </style>
 <style>
 .login-screen{overflow:auto;align-items:flex-start}
@@ -298,6 +306,7 @@ body:has(#lancamentos.ativa) .barra-filtro{display:none}
   <button data-tab="lancamentos" onclick="mudarAba(this)">📝 Lançamentos</button>
   <button data-tab="alunos" onclick="mudarAba(this)">👥 Alunos</button>
   <button data-tab="turmas" onclick="mudarAba(this)">🏫 Turmas</button>
+  <button data-tab="relatorios" onclick="mudarAba(this)">📑 Relatórios</button>
   <button data-tab="tabelas" onclick="mudarAba(this)">📋 Tabelas</button>
   <button data-tab="usuarios" onclick="mudarAba(this)" id="tabUsuarios" style="display:none">👤 Usuários</button>
   <button data-tab="historico" onclick="mudarAba(this)">📜 Histórico</button>
@@ -373,6 +382,19 @@ body:has(#lancamentos.ativa) .barra-filtro{display:none}
       <h2>💬 Comentários do Professor (por bimestre)</h2>
       <div class="form-grid" id="comentariosGrid"></div>
     </div>
+  </section>
+
+  <section id="relatorios" class="aba">
+    <div class="card">
+      <h2>Estudantes por turma</h2>
+      <div class="filtros">
+        <label>Turma <select id="turmaRel" onchange="mudarTurmaAtiva(this.value)"></select></label>
+        <label>Estudante <input type="search" id="buscaRel" placeholder="Buscar por nome" oninput="renderRelatorios()"></label>
+        <label><input type="checkbox" id="projetoRel" onchange="renderRelatorios()"> Somente Projeto Superação</label>
+      </div>
+      <p id="resumoRel" role="status"></p>
+    </div>
+    <div id="listasRel"></div>
   </section>
 
   <section id="alunos" class="aba">
@@ -992,6 +1014,7 @@ function mudarAba(btn){
   document.getElementById(btn.dataset.tab).classList.add('ativa');
   if(btn.dataset.tab === "dashboard") setTimeout(renderGraficos, 50);
   if(btn.dataset.tab === "lancamentos") carregarSelectAluno();
+  if(btn.dataset.tab === "relatorios") renderRelatorios();
   if(btn.dataset.tab === "tabelas") atualizarTabelas();
   if(btn.dataset.tab === "historico") renderHistorico();
   if(btn.dataset.tab === "usuarios") renderUsuarios();
@@ -2437,7 +2460,58 @@ function setSyncBadge(modo, texto){
 /* ============================================================
    RENDER GERAL
 ============================================================ */
+function gruposRelatorio(turmas, alunos, termo, soProjeto){
+  const chave=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  const busca=chave(termo);
+  const ordem=new Intl.Collator('pt-BR',{numeric:true,sensitivity:'base'});
+  const grupos=new Map(turmas.map(t=>[t.id,{turma:t,lista:[]}]));
+  for(const a of alunos){
+    if(soProjeto && !participaSuperacao(a)) continue;
+    if(chave(a.nome).includes(busca)) grupos.get(a.turmaId)?.lista.push(a);
+  }
+  return [...grupos.values()].filter(g=>g.lista.length)
+    .sort((a,b)=>ordem.compare(a.turma.nome,b.turma.nome));
+}
+function renderRelatorios(){
+  const seletor=ui('turmaRel');
+  seletor.replaceChildren(new Option('Todas as turmas','todas'));
+  const turmas=turmasVisiveis();
+  for(const t of turmas) seletor.add(new Option(t.nome,t.id));
+  seletor.value=String(state.turmaAtiva);
+  const grupos=gruposRelatorio(turmas,alunosVisiveis(),ui('buscaRel').value,ui('projetoRel').checked);
+  const total=grupos.reduce((s,g)=>s+g.lista.length,0);
+  ui('resumoRel').textContent=total ? total+' matrícula'+(total===1?'':'s')+' em '+grupos.length+' turma'+(grupos.length===1?'':'s') : 'Nenhum estudante encontrado.';
+  const destino=ui('listasRel');
+  destino.replaceChildren();
+  for(const {turma,lista} of grupos){
+    const bloco=document.createElement('article');
+    bloco.className='card';
+    const titulo=document.createElement('h2');
+    titulo.textContent=turma.nome+' · '+lista.length;
+    const ol=document.createElement('ol');
+    for(const a of lista){
+      const li=document.createElement('li');
+      const linha=document.createElement('div');
+      const nome=document.createElement('span');
+      nome.innerHTML=seloSuperacao(a);
+      nome.append(a.nome);
+      const botao=document.createElement('button');
+      botao.className='btn mini secundario';
+      botao.textContent='Boletim';
+      botao.setAttribute('aria-label','Abrir boletim de '+a.nome);
+      botao.onclick=()=>abrirBoletim(a.id);
+      linha.append(nome,botao);
+      li.append(linha);
+      ol.append(li);
+    }
+    bloco.append(titulo,ol);
+    destino.append(bloco);
+  }
+}
+
 function renderTudo(){
+  if(ui('relatorios').classList.contains('ativa')) renderRelatorios();
+  else ui('listasRel').replaceChildren();
   if(ui("tabelas").classList.contains("ativa")) atualizarTabelas();
   carregarSelectProfessorTurma();
   renderKPIs(); renderDestaques(); renderRanking();
