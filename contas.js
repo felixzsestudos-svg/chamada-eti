@@ -68,18 +68,21 @@ ui('contaForm').onsubmit=async e=>{
   try{
     const body={email,password};
     if(criar) body.data={nome:ui('nomeConta').value.trim(),pedido:ui('perfilConta').value};
-    const rota=criar?'/signup':'/token?grant_type=password';
-    const resposta=await fetch(c.url+'/auth/v1'+rota,{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+    const professor=criar&&body.data.pedido==='professor';
+    const rota=professor?'/functions/v1/cadastro-professor':criar?'/auth/v1/signup':'/auth/v1/token?grant_type=password';
+    const payload=professor?{acao:'solicitar',email,password,nome:body.data.nome}:body;
+    const resposta=await fetch(c.url+rota,{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(20000)});
     const auth=await resposta.json();
     if(!resposta.ok){
-      if(auth.error_code==='email_not_confirmed') throw Error('Confirme o e-mail antes de entrar.');
+      if(auth.error_code==='email_not_confirmed') throw Error('Se você é professor, aguarde a aprovação da escola. Para cadastro de administrador, confirme o e-mail.');
       if(resposta.status===429) throw Error('Muitas tentativas. Aguarde alguns minutos.');
+      if(professor) throw Error('Não foi possível registrar o pedido. Confira o nome, o e-mail e a senha.');
       throw Error(criar?'Cadastro indisponível. Confira o e-mail e a senha ou peça ao administrador que confira o envio de e-mails no Supabase.':'Confira o e-mail e a senha da nuvem.');
     }
     if(criar){
       modoConta('entrar');
       aviso.style.color='#14644b';
-      aviso.textContent='Confira seu e-mail e confirme o cadastro. Depois, aguarde a aprovação da escola e entre nesta página.';
+      aviso.textContent=professor?'Aguarde a aprovação do administrador. Não é necessário confirmar por e-mail. Se já tem conta, use a senha anterior.':'Confira seu e-mail e confirme o cadastro. Depois, aguarde a aprovação da escola e entre nesta página.';
     }else await iniciarOnline(c,auth);
   }catch(err){
     aviso.textContent=err instanceof TypeError?'Falha na conexão. Tente novamente.':err.message;
@@ -92,9 +95,13 @@ async function painelContas(){
   const area=ui('usuariosArea');
   area.textContent='Consultando contas…';
   try{
-    const lista=await requisicao(contaDb,'/rest/v1/rpc/eti_usuarios',{});
-    area.innerHTML='<div class="card"><h2>Contas da escola</h2><p>Confira a identidade antes de liberar o acesso. Administradores podem gerenciar contas e todas as suas turmas.</p><button class="btn" onclick="painelContas()">Atualizar</button></div>';
-    if(!lista.length) area.append('Nenhuma outra conta com e-mail confirmado.');
+    const [pendentes,contas]=await Promise.all([
+      requisicao(contaDb,'/rest/v1/rpc/eti_professores_pendentes',{}),
+      requisicao(contaDb,'/rest/v1/rpc/eti_usuarios',{})
+    ]);
+    const lista=[...pendentes.map(u=>({...u,pendente:true,turmas:[]})),...contas];
+    area.innerHTML='<div class="card"><h2>Contas da escola</h2><p>Confirme a identidade pessoalmente ou por um canal conhecido da escola. O endereço informado pelo professor não foi verificado por e-mail. Administradores podem gerenciar contas e todas as suas turmas.</p><button class="btn" onclick="painelContas()">Atualizar</button></div>';
+    area.firstElementChild.append(' Pedidos de professor pendentes — '+pendentes.length);
     for(const u of lista){
       const card=document.createElement('div');
       card.className='card';
@@ -103,6 +110,12 @@ async function painelContas(){
       card.querySelector('p').textContent='Perfil solicitado — '+(u.pedido==='admin'?'Administrador':'Professor');
       const select=card.querySelector('select'), grupo=card.querySelector('fieldset');
       select.value=u.adm?'admin':u.turmas.length?'professor':'bloqueado';
+      if(u.pendente){
+        card.querySelector('p').textContent='Professor • Aguardando aprovação';
+        select.value='professor';
+        select.disabled=true;
+        card.querySelector('button').textContent='Aprovar cadastro';
+      }
       select.onchange=()=>grupo.hidden=select.value!=='professor';
       select.onchange();
       for(const turma of contaDb.turmas){
@@ -115,12 +128,20 @@ async function painelContas(){
       btn.onclick=async()=>{
         const selecionadas=[...grupo.querySelectorAll(':checked')].map(x=>x.value);
         if(select.value==='professor'&&!selecionadas.length){msg.textContent=' Selecione as turmas.';return;}
-        if(!confirm('Salvar '+select.selectedOptions[0].text+' para '+u.email+'?')) return;
+        if(!confirm(u.pendente?'Você conferiu a identidade de '+u.email+' e autoriza o acesso às turmas selecionadas?':'Salvar '+select.selectedOptions[0].text+' para '+u.email+'?')) return;
         btn.disabled=true;
         try{
+          if(u.pendente){
+            await requisicao(contaDb,'/functions/v1/cadastro-professor',{acao:'aprovar',uid:u.uid,turmas:selecionadas});
+            await painelContas();
+            const sucesso=document.createElement('p');
+            sucesso.textContent='Cadastro aprovado. O professor já pode entrar.';
+            area.prepend(sucesso);
+            return;
+          }
           await requisicao(contaDb,'/rest/v1/rpc/eti_autorizar',{alvo:u.uid,perfil:select.value,selecionadas});
           msg.textContent=' Salvo. Peça que a pessoa entre novamente.';
-        }catch(e){msg.textContent=e.message;}
+        }catch(e){msg.textContent=' Atualize a lista e confira a liberação das turmas. '+e.message;}
         finally{btn.disabled=false;}
       };
       area.append(card);

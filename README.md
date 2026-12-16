@@ -5,8 +5,8 @@
 ## Acesso
 
 - Em qualquer dispositivo, use **Entrar** com o e-mail e a senha da nuvem. O diário conecta as turmas autorizadas automaticamente. Ao recarregar a página, entre novamente.
-- Em **Criar conta**, informe seu nome, e-mail, senha e o perfil solicitado. Confirme o e-mail e volte ao diário. A solicitação não dá acesso aos dados.
-- Em **Usuários**, o administrador verifica a identidade do solicitante por um canal conhecido da escola. Escolha Professor e marque as turmas ou selecione Administrador para compartilhar a gestão e o acesso às turmas. Clique em **Salvar acesso**. A pessoa precisa entrar novamente. Para revogar a autorização, escolha **Sem acesso**.
+- Em **Criar conta**, informe seu nome, e-mail, senha e o perfil solicitado. Professores aguardam a aprovação da escola sem receber e-mail. Para o perfil de administrador, confirme também o e-mail. A solicitação não dá acesso aos dados.
+- Em **Usuários**, o administrador verifica a identidade do solicitante por um canal conhecido da escola. Para professores pendentes, marque as turmas e clique em **Aprovar cadastro**. Para contas existentes, escolha Professor e marque as turmas ou selecione Administrador para compartilhar a gestão e o acesso às turmas. Clique em **Salvar acesso**. A pessoa precisa entrar novamente. Para revogar a autorização, escolha **Sem acesso**.
 - O botão **Acessar cadastro antigo deste dispositivo** só aparece quando há dados locais anteriores. Para transferi-los, entre pelo cadastro antigo, faça um backup privado, confira o ano, as turmas e eventuais notas fictícias. Use **Nuvem** com a conta autorizada e aguarde a sincronização antes de sair.
 
 ## Sincronização
@@ -19,6 +19,8 @@ Use perfis de navegador individuais em dispositivos protegidos. As cópias locai
 
 ## Administração técnica
 
-O projeto atual já tem as tabelas e funções. Para uma instalação independente, execute banco.sql e depois perfis.sql uma única vez em um projeto novo. Configure a URL e a chave publicável em nuvem.js. Use apenas a chave publicável no cliente. Para o administrador inicial, crie o usuário confirmado no painel Authentication, insira seu UUID em eti_privado.administradores e cadastre suas permissões em public.eti_acesso com nomes no formato `2026 | Matutino - 7I`.
+O projeto atual já tem as tabelas e funções. Para uma instalação independente, execute banco.sql e depois perfis.sql e aprovacoes.sql uma única vez em um projeto novo. Configure a URL e a chave publicável em nuvem.js. Use apenas a chave publicável no cliente. Para o administrador inicial, crie o usuário confirmado no painel Authentication, insira seu UUID em eti_privado.administradores e cadastre suas permissões em public.eti_acesso com nomes no formato `2026 | Matutino - 7I`.
 
-Habilite cadastro por e-mail com confirmação e configure a URL do site em Authentication → URL Configuration. Configure [SMTP próprio](https://supabase.com/docs/guides/auth/auth-smtp) para enviar confirmações a pessoas de fora da equipe do projeto. O serviço padrão do Supabase restringe os destinatários. Quando necessário, o responsável pelo projeto pode criar contas pelo painel Authentication → Users, verificar a identidade e liberar as turmas em Usuários.
+Publique a função cadastro-professor em supabase/functions com verificação interna de autorização. Ela aceita pedidos públicos, usa o serviço Auth no servidor e valida o perfil administrativo e as turmas antes de confirmar um pedido.
+
+Para solicitações de administrador, habilite cadastro por e-mail com confirmação e configure a URL do site em Authentication → URL Configuration. Configure [SMTP próprio](https://supabase.com/docs/guides/auth/auth-smtp) para enviar confirmações a pessoas de fora da equipe do projeto. O serviço padrão do Supabase restringe os destinatários. Quando necessário, o responsável pelo projeto pode criar contas pelo painel Authentication → Users, verificar a identidade e liberar as turmas em Usuários.
