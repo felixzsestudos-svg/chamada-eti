@@ -1,16 +1,19 @@
 'use strict';
 const ui = id => document.getElementById(id);
+const PROJETO_URL='https://ijctspglatrqgzuodcfz.supabase.co';
+const PROJETO_CHAVE='sb_publishable_rPG1rGl0DdDLV21Yri9Lww_pWzZDOdt';
 let contaDb;
 const turmaChave = t => state.config.ano + ' | ' + t.nome;
 function abrirNuvem(){
   if(!sessao) return;
-  ui('urlDb').value=localStorage.etiUrl||'https://ijctspglatrqgzuodcfz.supabase.co';
-  ui('chaveDb').value=localStorage.etiChave||'sb_publishable_rPG1rGl0DdDLV21Yri9Lww_pWzZDOdt';
+  ui('urlDb').value=localStorage.etiUrl||PROJETO_URL;
+  ui('chaveDb').value=localStorage.etiChave||PROJETO_CHAVE;
   ui('projeto').open=false;
   if(contaDb) listarTurmasDb();
   ui('nuvem').showModal();
 }
 function sairNuvem(){
+  if(sessao?.online){location.reload();return;}
   clearTimeout(timerDb);
   contaDb=null;
   ui('autoDb').textContent='';

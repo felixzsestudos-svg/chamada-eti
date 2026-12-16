@@ -2,32 +2,23 @@
 
 [Abrir o diário](https://felixzsestudos-svg.github.io/chamada-eti/)
 
-A página funciona localmente até você conectar o Supabase. A sincronização é automática para todas as turmas autorizadas e visíveis no ano selecionado. Inclui alunos, notas, faltas acumuladas, comentários, habilidades e comportamento. Contas locais, histórico e configurações ficam no navegador.
+## Acesso
 
-## Preparar um novo banco (somente para outra instalação)
+- Em qualquer dispositivo, use **Entrar** com o e-mail e a senha da nuvem. O diário conecta as turmas autorizadas automaticamente. Ao recarregar a página, entre novamente.
+- Em **Criar conta**, informe seu nome, e-mail, senha e o perfil solicitado. Confirme o e-mail e volte ao diário. A solicitação não dá acesso aos dados.
+- Em **Usuários**, o administrador verifica a identidade do solicitante por um canal conhecido da escola. Escolha Professor e marque as turmas ou selecione Administrador para compartilhar a gestão e o acesso às turmas. Clique em **Salvar acesso**. A pessoa precisa entrar novamente. Para revogar a autorização, escolha **Sem acesso**.
+- O botão **Acessar cadastro antigo deste dispositivo** só aparece quando há dados locais anteriores. Para transferi-los, entre pelo cadastro antigo, faça um backup privado, confira o ano, as turmas e eventuais notas fictícias. Use **Nuvem** com a conta autorizada e aguarde a sincronização antes de sair.
 
-1. O responsável pela escola cria um [projeto Supabase](https://supabase.com/dashboard/new) exclusivo para a escola. Verifique o plano e a autorização da escola antes de usar dados pessoais.
-2. Abra **SQL Editor → New query**. Copie [banco.sql](https://github.com/felixzsestudos-svg/chamada-eti/blob/main/banco.sql) inteiro e clique em **Run** uma vez no banco novo.
-3. Em **Authentication**, desative o cadastro público e crie uma conta individual em **Users → Add user** para cada professor. Use e-mail confirmado e senha individual. Não reutilize a senha local.
-4. No diário, confira o ano em Configurações e o nome exato em Turmas. No SQL Editor execute o exemplo abaixo, trocando o e-mail, o ano e a turma. Repita para cada combinação autorizada. Confira se retorna uma linha.
+## Sincronização
 
-```sql
-insert into public.eti_acesso(usuario,turma)
-select id, '2026 | Matutino - 7I' from auth.users
-where email = 'professor@example.org'
-on conflict do nothing returning turma;
-```
+Alunos, notas, faltas, comentários, habilidades e comportamento são compartilhados por turma. Histórico e configurações ficam no navegador. Termine a edição saindo do campo e aguarde **Sincronizado** antes de sair. A página verifica novas versões a cada cinco segundos e adia a atualização enquanto você preenche campos.
 
-5. Em **Connect** ou **Settings → API Keys**, obtenha Project URL e Publishable key (sb_publishable_). Distribua esses dois valores aos professores. Nunca insira senha do banco, chave secreta ou service_role na página ou no GitHub.
+Se aparecer **Verificar**, abra o botão da nuvem. Em caso de conflito, exporte um backup privado, escolha a turma e substitua pela versão da nuvem. A substituição descarta as alterações locais daquela turma. Reaplique as edições necessárias.
 
-## Usar em cada dispositivo
+Use perfis de navegador individuais em dispositivos protegidos. As cópias locais permanecem após sair ou revogar acesso. Nunca publique backups no GitHub.
 
-- Entre no diário com a conta local. No primeiro acesso em um navegador novo, o administrador local precisa configurar o perfil e suas turmas. O login local não concede permissão no banco.
-- Antes da primeira conexão, confira o ano nas Configurações, faça um backup privado e revise os registros locais. Versões antigas podiam gerar notas fictícias.
-- Em cada navegador, abra **Nuvem** e entre com sua conta do Supabase. O projeto já está configurado no site. Reconecte após recarregar a página. Em uma turma sem cópia na nuvem, os dados locais são enviados automaticamente. Uma turma local vazia recebe os registros disponíveis.
-- Ao editar um campo, saia dele para concluir. O envio começa após uma breve pausa. A página consulta versões a cada cinco segundos enquanto conectada e adia a atualização da tela se estiver preenchendo um campo. Aguarde **Sincronizado** antes de fechar. A conexão é retomada após falhas temporárias.
-- Se aparecer **Verificar**, abra o botão da nuvem. Se houver conflito, guarde o backup local, selecione a turma indicada, escolha **Substituir pela versão da nuvem** e reaplique suas alterações. A substituição descarta as edições locais dessa turma.
-- Use **Desconectar** ao terminar. A sessão da nuvem fica em memória e pode exigir nova conexão. A cópia local permanece no navegador mesmo ao sair. Use somente perfis de navegador exclusivos em dispositivos protegidos. Nunca publique backups no GitHub.
-- Para revogar acesso, exclua a linha correspondente de eti_acesso no Table Editor. Isso não apaga cópias já recebidas.
+## Administração técnica
 
-O identificador da turma combina ano e nome. Renomear a turma ou mudar o ano requer nova autorização. O histórico de alterações local não é restaurado ao receber uma turma. Teste primeiro com dados fictícios.
+O projeto atual já tem as tabelas e funções. Para uma instalação independente, execute banco.sql e depois perfis.sql uma única vez em um projeto novo. Configure a URL e a chave publicável em nuvem.js. Use apenas a chave publicável no cliente. Para o administrador inicial, crie o usuário confirmado no painel Authentication, insira seu UUID em eti_privado.administradores e cadastre suas permissões em public.eti_acesso com nomes no formato `2026 | Matutino - 7I`.
+
+Habilite cadastro por e-mail com confirmação e configure a URL do site em Authentication → URL Configuration. Configure [SMTP próprio](https://supabase.com/docs/guides/auth/auth-smtp) para enviar confirmações a pessoas de fora da equipe do projeto. O serviço padrão do Supabase restringe os destinatários. Quando necessário, o responsável pelo projeto pode criar contas pelo painel Authentication → Users, verificar a identidade e liberar as turmas em Usuários.

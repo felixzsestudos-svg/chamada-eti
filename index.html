@@ -193,7 +193,18 @@ body[data-tema="escuro"] .linha-selecionada td{background:rgba(74,144,217,.15)!i
   .login-box{padding:28px 24px}
 }
 </style>
-</head>
+<style>
+.login-screen{overflow:auto;align-items:flex-start}
+.login-box{margin:auto;max-width:440px}
+.login-box nav{position:static;background:#edf3f9;padding:4px;border-radius:10px;display:flex;margin-bottom:20px;gap:4px}
+.login-box nav button{flex:1;color:#315775;background:transparent;border:0;padding:10px}
+.login-box nav button[aria-pressed=true]{color:white;background:#1f4e78}
+.login-box label{display:block;text-align:left;color:#284b69;font-size:13px;font-weight:600}
+.login-box input,.login-box select{display:block;margin:5px 0 14px;width:100%;padding:11px;border-radius:8px;border:1px solid #cdd9e5;background:#f8fafc;color:#183952}
+.login-box .link{background:transparent;color:#1f4e78;padding:4px}
+.login-box .link:hover{background:#edf3f9}
+.login-box .erro{line-height:1.5}
+</style></head>
 <body data-tema="azul">
 
 <!-- ============================================================
@@ -205,28 +216,29 @@ body[data-tema="escuro"] .linha-selecionada td{background:rgba(74,144,217,.15)!i
     <h1>Desempenho Escolar</h1>
     <div class="sub">Sistema de Notas • Ensino Fundamental 2</div>
 
-    <div id="loginForm">
-      <input type="text" id="loginUser" placeholder="Usuário" autocomplete="username">
-      <input type="password" id="loginPass" placeholder="Senha" autocomplete="current-password"
-             onkeydown="if(event.key==='Enter') fazerLogin()">
-      <button onclick="fazerLogin()">🔓 Entrar</button>
+    <nav aria-label="Acesso">
+      <button id="abaEntrar" aria-pressed="true" onclick="modoConta('entrar')">Entrar</button>
+      <button id="abaCriar" aria-pressed="false" onclick="modoConta('criar')">Criar conta</button>
+    </nav>
+    <form id="contaForm">
+      <div id="cadastroCampos" hidden>
+        <label>Nome completo<input id="nomeConta" maxlength="80" autocomplete="name"></label>
+        <label>Perfil solicitado<select id="perfilConta"><option value="professor">Professor</option><option value="admin">Administrador</option></select></label>
+        <p class="aviso">O administrador da escola precisa aprovar o perfil e liberar as turmas.</p>
+      </div>
+      <label>E-mail<input type="email" id="emailConta" autocomplete="username" required></label>
+      <label>Senha<input type="password" id="senhaConta" placeholder="Sua senha" autocomplete="current-password" required></label>
+      <div id="confirmarCampo" hidden><label>Confirmar senha<input id="confirmarConta" type="password" autocomplete="new-password"></label></div>
+      <button id="acaoConta">Entrar</button>
+      <div class="erro" id="avisoConta" role="status"></div>
+    </form>
+    <button id="localAntigo" class="link" hidden onclick="modoConta('local')">Acessar cadastro antigo deste dispositivo</button>
+    <div id="loginForm" hidden>
+      <p class="aviso">Use o usuário e a senha locais deste navegador. Para acessar a nuvem, escolha Entrar acima.</p>
+      <input type="text" id="loginUser" placeholder="Usuário local" autocomplete="username">
+      <input type="password" id="loginPass" placeholder="Senha local" autocomplete="current-password" onkeydown="if(event.key==='Enter') fazerLogin()">
+      <button onclick="fazerLogin()">Entrar neste dispositivo</button>
       <div class="erro" id="loginErro"></div>
-    </div>
-
-    <div id="setupForm" style="display:none">
-      <h2>🎉 Primeiro Acesso</h2>
-      <div class="aviso">Nenhum usuário cadastrado ainda.<br>Crie o <strong>administrador</strong> para começar.</div>
-      <input type="text" id="setupNome" placeholder="Nome completo">
-      <input type="text" id="setupUser" placeholder="Usuário (login)">
-      <input type="password" id="setupPass" placeholder="Senha (mín. 4 caracteres)">
-      <input type="password" id="setupPass2" placeholder="Confirmar senha">
-      <button onclick="criarAdmin()">✅ Criar Administrador</button>
-      <div class="erro" id="setupErro"></div>
-    </div>
-
-    <div class="link" id="loginDica" style="display:none"
-         onclick="alert('Peça ao administrador para redefinir sua senha.')">
-      Esqueci minha senha
     </div>
   </div>
 </div>
@@ -528,7 +540,7 @@ const TEMAS = [
   {id:"rosa",nome:"Rosa",cor:"#a32662"},
   {id:"escuro",nome:"Escuro",cor:"#4a90d9"}
 ];
-const STORAGE_KEY = "desempenho_escolar_v4";
+let STORAGE_KEY = "desempenho_escolar_v4";
 const SESSION_KEY = "desempenho_sessao_v4";
 const SESSION_HORAS = 12;
 let charts = {};
@@ -632,30 +644,10 @@ function capitalizarNome(nome){
 /* ============================================================
    INICIALIZAÇÃO
 ============================================================ */
-async function init(){
-  const salvo = localStorage.getItem(STORAGE_KEY);
-  if(salvo){
-    try{ state = JSON.parse(salvo); }catch(e){ gerarDadosIniciais(); }
-  } else {
-    gerarDadosIniciais();
-  }
-  garantir();
-  if(state.usuarios.length){ importarListasETI(); }
-
-  const sSalva = localStorage.getItem(SESSION_KEY);
-  if(sSalva){
-    try{
-      const s = JSON.parse(sSalva);
-      const exp = s.expira || 0;
-      const user = state.usuarios.find(u=>u.id===s.userId);
-      if(user && Date.now() < exp) sessao = { userId: s.userId };
-      else localStorage.removeItem(SESSION_KEY);
-    }catch(e){}
-  }
-
-  if(!state.usuarios.length){ mostrarTelaSetup(); return; }
-  if(!sessao){ mostrarTelaLogin(); return; }
-  await entrarNoApp();
+const estadoInicial=structuredClone(state);
+function init(){
+  ui('localAntigo').hidden=!localStorage.getItem(STORAGE_KEY);
+  modoConta('entrar');
 }
 
 function garantir(){
@@ -724,54 +716,11 @@ const DISCIPLINAS_ETI = ["Português", "Matemática", "Ciências", "História", 
 /* ============================================================
    LOGIN / SESSÃO
 ============================================================ */
-function mostrarTelaLogin(){
-  document.getElementById("loginScreen").style.display = "flex";
-  document.getElementById("loginForm").style.display = "block";
-  document.getElementById("setupForm").style.display = "none";
-  document.getElementById("loginDica").style.display = "block";
-  document.getElementById("app").style.display = "none";
-  setTimeout(()=>document.getElementById("loginUser").focus(), 100);
-}
-function mostrarTelaSetup(){
-  document.getElementById("loginScreen").style.display = "flex";
-  document.getElementById("loginForm").style.display = "none";
-  document.getElementById("setupForm").style.display = "block";
-  document.getElementById("loginDica").style.display = "none";
-  document.getElementById("app").style.display = "none";
-  setTimeout(()=>document.getElementById("setupNome").focus(), 100);
-}
-function esconderLogin(){ document.getElementById("loginScreen").style.display = "none"; }
-
-async function criarAdmin(){
-  const nome = document.getElementById("setupNome").value.trim();
-  const user = document.getElementById("setupUser").value.trim().toLowerCase();
-  const pass = document.getElementById("setupPass").value;
-  const pass2 = document.getElementById("setupPass2").value;
-  const erro = document.getElementById("setupErro");
-
-  if(!nome){ erro.textContent = "Digite seu nome."; return; }
-  if(!user || user.length < 3){ erro.textContent = "Usuário precisa ter 3+ caracteres."; return; }
-  if(pass.length < 4){ erro.textContent = "Senha precisa ter 4+ caracteres."; return; }
-  if(pass !== pass2){ erro.textContent = "As senhas não coincidem."; return; }
-
-  const senhaHash = await hashSenha(pass);
-  state.usuarios.push({
-    id: 1,
-    nome: capitalizarNome(nome),
-    login: user,
-    senhaHash,
-    role: "admin",
-    criadoEm: new Date().toISOString()
-  });
-
-  importarListasETI();
-  salvar();
-  sessao = { userId: 1 };
-  salvarSessao();
-  await entrarNoApp();
-}
+function esconderLogin(){ ui('loginScreen').style.display='none'; }
 
 async function fazerLogin(){
+  state=JSON.parse(localStorage.getItem(STORAGE_KEY));
+  garantir();
   const user = document.getElementById("loginUser").value.trim().toLowerCase();
   const pass = document.getElementById("loginPass").value;
   const erro = document.getElementById("loginErro");
@@ -802,7 +751,7 @@ function fazerLogout(){
   document.getElementById("loginUser").value = "";
   document.getElementById("loginPass").value = "";
   document.getElementById("loginErro").textContent = "";
-  mostrarTelaLogin();
+  location.reload();
 }
 
 async function entrarNoApp(){
@@ -975,6 +924,7 @@ function exportarBackup(){
   URL.revokeObjectURL(url);
 }
 function importarBackup(ev){
+  if(sessao?.online){alert("Restaure backups pelo cadastro antigo para manter as contas separadas.");return;}
   const file = ev.target.files[0];
   if(!file) return;
   const reader = new FileReader();
@@ -1194,6 +1144,7 @@ function filtrarPorTurma(id){
    USUÁRIOS
 ============================================================ */
 function renderUsuarios(){
+  if(sessao?.online) return painelContas();
   if(!ehAdmin()){
     document.getElementById('usuariosArea').innerHTML = `
       <div class="acesso-negado">
@@ -2502,5 +2453,6 @@ document.getElementById('tabelaLancamentos').addEventListener('keydown', (e) => 
 <p id="resultadoDb" role="status" style="margin-top:16px"></p>
 </dialog>
 <style>#nuvem::backdrop{background:#132c46aa}#nuvem input,#nuvem select{display:block;width:100%;padding:9px;margin:4px 0 14px;border:1px solid #bacbd6;border-radius:6px}#nuvem label{display:block;margin-top:12px}#nuvem summary{cursor:pointer}</style>
-<script src="nuvem.js?v=auto1"></script>
+<script src="nuvem.js?v=contas1"></script>
+<script src="contas.js?v=1"></script>
 </body></html>
