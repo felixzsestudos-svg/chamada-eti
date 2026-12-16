@@ -137,7 +137,10 @@ const atualizarTabelas=(()=>{
     for(let i=0;i<total;i++){
       const tr=body.insertRow(),a=alunos[i];
       criar(tr,'td',i+1);
-      if(!lote) criar(tr,'td',a.nome);
+      if(!lote){
+        const nome=criar(tr,'td',a.nome);
+        if(typeof seloSuperacao==='function') nome.insertAdjacentHTML('afterbegin',seloSuperacao(a));
+      }
       campos.forEach((label,j)=>{
         const td=tr.insertCell();
         const input=campo(td,lote?t:a,tipo+'_'+(lote?i+1:0)+'_'+(gradeLivre?j+1:j),label+' · '+(lote?i+1:a.nome));
