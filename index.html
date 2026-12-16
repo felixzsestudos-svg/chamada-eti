@@ -1078,8 +1078,16 @@ function removerTurma(id){
   renderTudo();
 }
 
+function chaveTurma(nome){
+  const partes = nome.match(/(?:^|\D)([6-9])(?!\d)[º°ª.\s-]*(?:ano\b[\s-]*)?(.*)$/i);
+  return partes ? partes[1] + partes[2].trim() : 'Z' + nome;
+}
+
 function renderTurmas(){
-  const visiveis = turmasVisiveis();
+  const ordem = new Intl.Collator('pt-BR', { sensitivity:'base', numeric:true });
+  const visiveis = [...turmasVisiveis()].sort((a,b)=>
+    ordem.compare(chaveTurma(a.nome), chaveTurma(b.nome)) || ordem.compare(a.nome,b.nome)
+  );
   const area = document.getElementById('turmasArea');
   if(!visiveis.length){
     area.innerHTML = `<div class="acesso-negado">
