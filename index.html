@@ -445,7 +445,7 @@ body[data-tema="escuro"] .linha-selecionada td{background:rgba(74,144,217,.15)!i
     <div class="card">
       <h2>☁️ Sincronização em Nuvem (Supabase)</h2>
       <div id="syncInfo" style="font-size:13px;color:var(--txt2);line-height:1.8;">
-        Use o botão Nuvem no topo da página.
+        Conecte-se em Nuvem para sincronizar automaticamente.
       </div>
     </div>
 
@@ -2403,7 +2403,7 @@ function atualizarSwatches(){
 function atualizarSyncInfo(){
   const el = document.getElementById('syncInfo');
   if(!el) return;
-  const st = window.__syncState || { modo:"local", mensagem:"Use o botão Nuvem para enviar ou receber uma turma por vez." };
+  const st = window.__syncState || { modo:"local", mensagem:"Conecte-se em Nuvem para sincronizar automaticamente." };
   el.innerHTML = st.mensagem;
 }
 function setSyncBadge(modo, texto){
@@ -2486,7 +2486,7 @@ document.getElementById('tabelaLancamentos').addEventListener('keydown', (e) => 
 <dialog id="nuvem" style="margin:auto;width:min(440px,94vw);padding:24px;border:0;border-radius:16px;color:#183952">
 <form method="dialog"><button style="float:right" aria-label="Fechar">✕</button></form>
 <h2>Diário na nuvem</h2>
-<p style="margin:12px 0">Sincronização manual por turma. Receba antes de editar e envie ao terminar. Use apenas dispositivos de confiança.</p>
+<p style="margin:12px 0">Ao conectar, todas as turmas autorizadas deste ano sincronizam automaticamente, inclusive os registros locais. Revise os dados antes de conectar. Use apenas dispositivos de confiança.</p>
 <div id="conexao">
 <details id="projeto"><summary>Configurar Supabase</summary>
 <label>URL do projeto<input id="urlDb" type="url" placeholder="https://xxxx.supabase.co"></label>
@@ -2496,11 +2496,11 @@ document.getElementById('tabelaLancamentos').addEventListener('keydown', (e) => 
 <label>Senha do Supabase<input id="senhaDb" type="password" autocomplete="off"></label>
 <button class="btn" id="entrarDb">Conectar</button></div>
 <div id="acoesDb" hidden><label>Turma e ano<select id="turmaDb"></select></label>
-<button class="btn" id="receberDb">Receber</button>
-<button class="btn" id="enviarDb">Enviar</button>
+<button class="btn" id="receberDb">Substituir pela versão da nuvem</button>
+<p id="autoDb" role="status" style="margin-top:12px"></p>
 <button class="btn" id="sairDb">Desconectar</button></div>
 <p id="resultadoDb" role="status" style="margin-top:16px"></p>
 </dialog>
 <style>#nuvem::backdrop{background:#132c46aa}#nuvem input,#nuvem select{display:block;width:100%;padding:9px;margin:4px 0 14px;border:1px solid #bacbd6;border-radius:6px}#nuvem label{display:block;margin-top:12px}#nuvem summary{cursor:pointer}</style>
-<script src="nuvem.js"></script>
+<script src="nuvem.js?v=auto1"></script>
 </body></html>
