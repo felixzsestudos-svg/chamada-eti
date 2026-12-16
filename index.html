@@ -205,6 +205,15 @@ body[data-tema="escuro"] .linha-selecionada td{background:rgba(74,144,217,.15)!i
 .login-box .link:hover{background:#edf3f9}
 .login-box .erro{line-height:1.5}
 </style><link rel="stylesheet" href="tabelas.css?v=1">
+<style>
+body:has(#lancamentos.ativa) .barra-filtro{display:none}
+#lancamentos .filtros label{display:grid;gap:5px;min-width:0;flex:1 1 180px}
+#lancamentos .filtros{align-items:flex-end}
+#lancamentos .filtros label:nth-child(3){flex:2 1 250px}
+#lancamentos .filtros :is(input,select){width:100%;min-width:0;height:38px}
+#lancamentos .filtros button{height:38px}
+#lancamentos .filtros button:disabled{opacity:.45;cursor:default}
+</style>
 </head>
 <body data-tema="azul">
 
@@ -327,12 +336,12 @@ body[data-tema="escuro"] .linha-selecionada td{background:rgba(74,144,217,.15)!i
         </span>
       </h2>
       <div class="filtros">
-        <label>🔍 Buscar:</label>
-        <input type="text" id="buscaAlunoLanc" placeholder="Nome..." oninput="filtrarAlunosLanc()" style="min-width:200px">
-        <label>Aluno:</label>
-        <select id="selAlunoLanc" onchange="renderLancamentos()" style="min-width:260px"></select>
-        <button class="btn secundario" onclick="alunoAnterior()">◀</button>
-        <button class="btn secundario" onclick="proximoAluno()">▶</button>
+        <label>Turma<select id="turmaLanc" onchange="mudarTurmaAtiva(this.value)"></select></label>
+        <label>Buscar estudante<input type="search" id="buscaAlunoLanc" placeholder="Digite o nome" oninput="filtrarAlunosLanc()"></label>
+        <label>Estudante<select id="selAlunoLanc" onchange="renderLancamentos()"></select></label>
+        <button class="btn secundario" id="antLanc" aria-label="Estudante anterior" onclick="navegarLanc(-1)">◀</button>
+        <span id="posLanc" aria-live="polite"></span>
+        <button class="btn secundario" id="proxLanc" aria-label="Próximo estudante" onclick="navegarLanc(1)">▶</button>
       </div>
       <div style="overflow-x:auto;">
         <table id="tabelaLancamentos">
@@ -966,6 +975,7 @@ function mudarAba(btn){
   document.querySelectorAll('.aba').forEach(a=>a.classList.remove('ativa'));
   document.getElementById(btn.dataset.tab).classList.add('ativa');
   if(btn.dataset.tab === "dashboard") setTimeout(renderGraficos, 50);
+  if(btn.dataset.tab === "lancamentos") carregarSelectAluno();
   if(btn.dataset.tab === "tabelas") atualizarTabelas();
   if(btn.dataset.tab === "historico") renderHistorico();
   if(btn.dataset.tab === "usuarios") renderUsuarios();
@@ -1005,6 +1015,8 @@ function carregarSelectProfessorTurma(){
     state.usuarios.map(u=>`<option value="${u.id}">${u.nome} (${u.role === "admin" ? "Admin" : "Prof."})</option>`).join("");
 }
 function mudarTurmaAtiva(v){
+  ui('buscaAlunoLanc').value='';
+  ui('selTurmaAtiva').value=v;
   state.turmaAtiva = v === "todas" ? "todas" : parseInt(v);
   alunosSelecionados.clear();
   salvar();
@@ -1467,59 +1479,47 @@ function mudarFiltroDisciplina(v){
    SELECT DE ALUNOS
 ============================================================ */
 function carregarSelectAluno(){
-  const sel = document.getElementById('selAlunoLanc');
-  const visiveis = alunosVisiveis();
-  const anterior = sel.value;
-  sel.innerHTML = "";
-  if(!visiveis.length){
-    sel.innerHTML = `<option value="">Nenhum aluno</option>`;
-    return;
-  }
-  visiveis.forEach(a=>{
-    const opt = document.createElement('option');
-    opt.value = a.id;
-    opt.textContent = `${a.nome} — ${getTurma(a.turmaId)?.nome||"?"}`;
-    sel.appendChild(opt);
-  });
-  if(anterior && visiveis.some(a=>String(a.id)===String(anterior))){
-    sel.value = anterior;
-  }
+  const turma=ui('turmaLanc');
+  const ordem=new Intl.Collator('pt-BR',{numeric:true,sensitivity:'base'});
+  const lista=[...turmasVisiveis()].sort((a,b)=>
+    ordem.compare(chaveTurma(a.nome),chaveTurma(b.nome))||ordem.compare(a.nome,b.nome));
+  turma.replaceChildren(new Option('Todas as minhas turmas','todas'));
+  for(const t of lista) turma.add(new Option(t.nome,t.id));
+  turma.value=String(state.turmaAtiva);
+  filtrarAlunosLanc();
   carregarSelectNovaTurma();
 }
 function filtrarAlunosLanc(){
-  const termo = document.getElementById('buscaAlunoLanc').value.toLowerCase().trim();
-  const sel = document.getElementById('selAlunoLanc');
-  const visiveis = alunosVisiveis();
-  const anterior = sel.value;
-  sel.innerHTML = "";
-  const filtrados = termo ? visiveis.filter(a=>a.nome.toLowerCase().includes(termo)) : visiveis;
-  if(!filtrados.length){ sel.innerHTML = `<option value="">Nenhum resultado</option>`; renderLancamentos(); return; }
-  filtrados.forEach(a=>{
-    const opt = document.createElement('option');
-    opt.value = a.id;
-    opt.textContent = `${a.nome} — ${getTurma(a.turmaId)?.nome||"?"}`;
-    sel.appendChild(opt);
-  });
-  if(anterior && filtrados.some(a=>String(a.id)===String(anterior))) sel.value = anterior;
+  const normalizar=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  const termo=normalizar(ui('buscaAlunoLanc').value);
+  const sel=ui('selAlunoLanc'), anterior=sel.value;
+  const alunos=alunosVisiveis().filter(a=>normalizar(a.nome).includes(termo));
+  sel.replaceChildren();
+  for(const a of alunos){
+    const nome=state.turmaAtiva==='todas'?a.nome+' — '+getTurma(a.turmaId).nome:a.nome;
+    sel.add(new Option(nome,a.id));
+  }
+  sel.disabled=!alunos.length;
+  if(sel.disabled) sel.add(new Option(termo?'Nenhum resultado':'Nenhum estudante',''));
+  if(alunos.some(a=>String(a.id)===anterior)) sel.value=anterior;
   renderLancamentos();
 }
-function alunoAnterior(){
-  const sel = document.getElementById('selAlunoLanc');
-  const visiveis = alunosVisiveis();
-  const atual = visiveis.findIndex(a=>a.id === parseInt(sel.value));
-  if(atual > 0){ sel.value = visiveis[atual-1].id; renderLancamentos(); }
-}
-function proximoAluno(){
-  const sel = document.getElementById('selAlunoLanc');
-  const visiveis = alunosVisiveis();
-  const atual = visiveis.findIndex(a=>a.id === parseInt(sel.value));
-  if(atual >= 0 && atual < visiveis.length-1){ sel.value = visiveis[atual+1].id; renderLancamentos(); }
+function navegarLanc(delta){
+  const sel=ui('selAlunoLanc'), alvo=sel.selectedIndex+delta;
+  if(sel.disabled||alvo<0||alvo>=sel.length) return;
+  sel.selectedIndex=alvo;
+  renderLancamentos();
 }
 
 /* ============================================================
    LANÇAMENTOS
 ============================================================ */
 function renderLancamentos(){
+  const lista=ui('selAlunoLanc');
+  const pos=lista.value?lista.selectedIndex+1:0;
+  ui('posLanc').textContent=pos+' de '+(pos?lista.length:0);
+  ui('antLanc').disabled=pos<=1;
+  ui('proxLanc').disabled=!pos||pos===lista.length;
   const alunoId = parseInt(document.getElementById('selAlunoLanc').value);
   const tbody = document.querySelector('#tabelaLancamentos tbody');
   const comentarios = document.getElementById('comentariosGrid');
