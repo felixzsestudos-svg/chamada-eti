@@ -76,7 +76,14 @@ function diario(linhas){
     return x;
   }
   const bimestres=(obj,fn)=>Object.fromEntries(BIMESTRES.map(b=>[b,fn(obj[b])]));
-  return linhas.map(a=>({
+  // As fichas de turma ficam separadas dos registros individuais.
+  function fichas(obj){
+    const itens=Object.entries(obj||{}).filter(([k,v])=>
+      /^[a-z]+_[0-9]+_[0-9]+$/.test(k)&&typeof v==='string'&&v.length<=500&&v);
+    return itens.length?{fichas:Object.fromEntries(itens.sort(([a],[b])=>a.localeCompare(b,'en')))}:{};
+  }
+  return linhas.map(a=>a.tipo==='turma'?{tipo:'turma',...fichas(a.fichas)}:({
+    ...fichas(a.fichas),
     nome:texto(a.nome),
     comentarios:bimestres(a.comentarios,x=>texto(x??'')),
     notas:a.notas.map(n=>({
@@ -86,9 +93,11 @@ function diario(linhas){
   }));
 }
 function pacote(t){
-  return diario(state.alunos.filter(a=>a.turmaId===t.id).map(a=>({
+  const linhas=state.alunos.filter(a=>a.turmaId===t.id).map(a=>({
     ...a,notas:state.notas.filter(n=>n.alunoId===a.id)
-  })));
+  }));
+  if(Object.values(t.fichas||{}).some(Boolean)) linhas.push({tipo:'turma',fichas:t.fichas});
+  return diario(linhas);
 }
 function substituir(t,linhas,origem,versao,resumo){
   const antigos=new Set(state.alunos.filter(a=>a.turmaId===t.id).map(a=>a.id));
@@ -98,13 +107,14 @@ function substituir(t,linhas,origem,versao,resumo){
   const originais=state.alunos.filter(a=>antigos.has(a.id));
   const usados=new Set();
   for(const a of linhas){
+    if(a.tipo==="turma") continue;
     const anterior=originais.find(x=>x.nome===a.nome&&!usados.has(x.id));
     const novo=anterior?.id??++id;
     usados.add(novo);
-    alunos.push({id:novo,turmaId:t.id,nome:a.nome,comentarios:a.comentarios});
+    alunos.push({id:novo,turmaId:t.id,nome:a.nome,comentarios:a.comentarios,fichas:a.fichas});
     for(const n of a.notas) notas.push({...n,alunoId:novo});
   }
-  const turmas=state.turmas.map(x=>x===t?{...t,origem,versao,resumo}:x);
+  const turmas=state.turmas.map(x=>x===t?{...t,origem,versao,resumo,fichas:linhas.find(a=>a.tipo==='turma')?.fichas}:x);
   localStorage.setItem(STORAGE_KEY,JSON.stringify({...state,alunos,notas,turmas}));
   alunosSelecionados.clear();
   aplicarEstadoRemoto({alunos,notas,turmas});

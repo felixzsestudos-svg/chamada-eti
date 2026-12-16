@@ -1,0 +1,51 @@
+body:has(#tabelas.ativa) .barra-filtro{display:none}
+.tb-linha{display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.tb-linha label{display:grid;gap:5px;font-weight:600;font-size:12px;color:var(--txt2)}
+.tb-linha select{max-width:100%;min-width:165px}
+#tbPrint{margin-left:auto;padding:10px 18px}
+#tbGrupos{border-top:1px solid var(--borda);padding-top:16px}
+#tbTipos button{border-radius:18px}
+#tbAjuda,#tbFolha p{font-size:13px;color:var(--txt2);margin:9px 0;line-height:1.5}
+#tbFolha{border-top:1px solid var(--borda);padding-top:18px;margin-top:18px}
+#tbFolha h2{font-size:18px;border:none;padding:0;margin:0}
+#tbFolha label input{width:200px}
+#tbFolha .tb-rolagem{overflow:auto;max-height:65vh;margin:14px 0}
+#tbFolha table{border-collapse:separate;border-spacing:0}
+#tbFolha thead{position:sticky;top:0;z-index:3}
+#tbFolha :is(th,td){text-align:center;border-right:1px solid var(--borda);border-bottom:1px solid var(--borda);padding:6px;min-width:88px}
+#tbFolha td{padding:0}
+#tbFolha :is(th,td):first-child{min-width:34px;width:34px;font-variant-numeric:tabular-nums}
+#tbFolha:not([data-tipo=malharia]) tr:first-child th:nth-child(2),#tbFolha:not([data-tipo=malharia]) td:nth-child(2){position:sticky;left:0;min-width:clamp(130px,28vw,300px);text-align:left;padding:8px}
+#tbFolha:not([data-tipo=malharia]) td:nth-child(2){background:var(--card);z-index:1}
+#tbFolha table input{display:block;width:100%;min-width:0;border:0;border-radius:0;padding:9px 4px;background:transparent;text-align:center;color:inherit}
+#tbFolha table input:focus{outline:2px solid var(--p);outline-offset:-2px;background:var(--ps);color:var(--txt)}
+#tbFolha th input::placeholder{color:white;opacity:.85}
+#tbFolha[data-tipo=frequencia] tr>:nth-child(n+3){min-width:44px;padding:0}
+#tbFolha[data-tipo=observacao] td input{text-align:left}
+#tbPapel{display:none}
+@media print{
+  body.imprimindoFicha{background:white;margin:0;padding:0}
+  body.imprimindoFicha>:not(#tbPapel){display:none!important}
+  #tbPapel,#tbPapel *{visibility:visible;color:black;background:white}
+  #tbPapel{display:block;font:10pt Arial}
+  #tbPapel h2{font-size:14pt}
+  #tbPapel p{margin:2mm 0}
+  #tbPapel table{margin-top:3mm;table-layout:fixed;border-collapse:collapse;width:100%}
+  #tbPapel tr{break-inside:avoid}
+  #tbPapel thead{display:table-header-group}
+  #tbPapel :is(td,th){border:0.25mm solid black;font:8pt Arial;white-space:normal;overflow-wrap:anywhere;text-align:center;padding:1mm;height:6mm}
+  #tbPapel th{font-weight:bold;background:#eee}
+  #tbPapel tr>:first-child{width:8mm}
+  #tbPapel:not([data-tipo=malharia]) tr>:nth-child(2){text-align:left;width:52mm}
+  #tbPapel[data-tipo=malharia] th{font-size:7pt}
+  #tbPapel[data-tipo=frequencia] tr>:nth-child(n+3){padding:.3mm;font-size:7pt}
+  #tbPapel:is([data-tipo=conselho],[data-tipo=integral],[data-tipo=reuniao]) tr>:last-child{width:22mm}
+}
+@media print{
+  #tbPapel:is([data-tipo=frequencia],[data-tipo=camiseta],[data-tipo=parcelas],[data-tipo=outros],[data-tipo=matricula]) td{height:4.6mm;padding:.35mm .6mm;font-size:7.5pt}
+  #tbPapel tr:first-child th:first-child{width:8mm}
+  #tbPapel thead tr:nth-child(2) th{width:auto;text-align:center}
+  #tbPapel[data-tipo=malharia] thead tr:first-child th:nth-child(2){width:51%}
+  #tbPapel:is([data-tipo=assinatura],[data-tipo=amaeb],[data-tipo=formatura],[data-tipo=observacao]) tr>:nth-child(2){width:82mm}
+}
+#tbFolha .tb-em-branco,#tbPapel .tb-vazio{display:none}

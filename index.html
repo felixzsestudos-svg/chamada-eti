@@ -204,7 +204,8 @@ body[data-tema="escuro"] .linha-selecionada td{background:rgba(74,144,217,.15)!i
 .login-box .link{background:transparent;color:#1f4e78;padding:4px}
 .login-box .link:hover{background:#edf3f9}
 .login-box .erro{line-height:1.5}
-</style></head>
+</style><link rel="stylesheet" href="tabelas.css?v=1">
+</head>
 <body data-tema="azul">
 
 <!-- ============================================================
@@ -272,6 +273,7 @@ body[data-tema="escuro"] .linha-selecionada td{background:rgba(74,144,217,.15)!i
   <button data-tab="lancamentos" onclick="mudarAba(this)">📝 Lançamentos</button>
   <button data-tab="alunos" onclick="mudarAba(this)">👥 Alunos</button>
   <button data-tab="turmas" onclick="mudarAba(this)">🏫 Turmas</button>
+  <button data-tab="tabelas" onclick="mudarAba(this)">📋 Tabelas</button>
   <button data-tab="usuarios" onclick="mudarAba(this)" id="tabUsuarios" style="display:none">👤 Usuários</button>
   <button data-tab="historico" onclick="mudarAba(this)">📜 Histórico</button>
   <button data-tab="config" onclick="mudarAba(this)">⚙️ Configurações</button>
@@ -402,6 +404,19 @@ body[data-tema="escuro"] .linha-selecionada td{background:rgba(74,144,217,.15)!i
     </div>
   </section>
 
+  <section id="tabelas" class="aba">
+    <div class="card">
+      <div class="tb-linha">
+        <label>Ano escolar<select id="tbAno"></select></label>
+        <label>Turma<select id="tbTurma"></select></label>
+        <button class="btn" id="tbPrint">Imprimir / PDF</button>
+      </div>
+      <div id="tbGrupos" class="tb-linha"></div>
+      <div id="tbTipos" class="tb-linha"></div>
+      <p id="tbAjuda"></p>
+      <div id="tbFolha"></div>
+    </div>
+  </section>
   <section id="usuarios" class="aba">
     <div id="usuariosArea"></div>
   </section>
@@ -951,6 +966,7 @@ function mudarAba(btn){
   document.querySelectorAll('.aba').forEach(a=>a.classList.remove('ativa'));
   document.getElementById(btn.dataset.tab).classList.add('ativa');
   if(btn.dataset.tab === "dashboard") setTimeout(renderGraficos, 50);
+  if(btn.dataset.tab === "tabelas") atualizarTabelas();
   if(btn.dataset.tab === "historico") renderHistorico();
   if(btn.dataset.tab === "usuarios") renderUsuarios();
   if(btn.dataset.tab === "config") atualizarSyncInfo();
@@ -997,7 +1013,7 @@ function mudarTurmaAtiva(v){
   renderTudo();
   atualizarSubInfo();
 }
-function adicionarTurma(){
+async function adicionarTurma(){
   if(!ehAdmin()){ alert("Apenas administradores podem criar turmas."); return; }
   const input = document.getElementById('novaTurmaNome');
   const selProf = document.getElementById('novaTurmaProfessor');
@@ -1005,6 +1021,18 @@ function adicionarTurma(){
   if(!nome){ alert("Digite um nome."); return; }
   if(state.turmas.some(t=>t.nome.toLowerCase() === nome.toLowerCase())){
     alert("Já existe."); return;
+  }
+  if(sessao?.online){
+    if(!contaDb||contaDb.ocupadoCadastro) return;
+    const c=contaDb;
+    c.ocupadoCadastro=true;
+    try{
+      const chave=turmaChave({nome});
+      const criada=await requisicao(c,'/rest/v1/rpc/eti_criar_turma',{chave});
+      if(!criada){alert('Turma já cadastrada. Entre novamente para atualizar a lista.');return;}
+      c.turmas.push(chave);
+    }catch(e){alert('Não foi possível cadastrar a turma. Confira o nome e a conexão.');return;}
+    finally{c.ocupadoCadastro=false;}
   }
   const novoId = state.turmas.length ? Math.max(...state.turmas.map(t=>t.id))+1 : 1;
   const professorId = selProf.value ? parseInt(selProf.value) : null;
@@ -2376,6 +2404,7 @@ function setSyncBadge(modo, texto){
    RENDER GERAL
 ============================================================ */
 function renderTudo(){
+  if(ui("tabelas").classList.contains("ativa")) atualizarTabelas();
   carregarSelectProfessorTurma();
   renderKPIs(); renderDestaques(); renderRanking();
   renderLancamentos(); renderAlunos(); renderTurmas();
@@ -2461,6 +2490,7 @@ document.getElementById('tabelaLancamentos').addEventListener('keydown', (e) => 
 <p id="resultadoDb" role="status" style="margin-top:16px"></p>
 </dialog>
 <style>#nuvem::backdrop{background:#132c46aa}#nuvem input,#nuvem select{display:block;width:100%;padding:9px;margin:4px 0 14px;border:1px solid #bacbd6;border-radius:6px}#nuvem label{display:block;margin-top:12px}#nuvem summary{cursor:pointer}</style>
-<script src="nuvem.js?v=contas1"></script>
+<script src="nuvem.js?v=tabelas1"></script>
 <script src="contas.js?v=2"></script>
+<script src="tabelas.js?v=1"></script>
 </body></html>

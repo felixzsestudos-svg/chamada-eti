@@ -24,3 +24,13 @@ O projeto atual já tem as tabelas e funções. Para uma instalação independen
 Publique a função cadastro-professor em supabase/functions com verificação interna de autorização. Ela aceita pedidos públicos, usa o serviço Auth no servidor e valida o perfil administrativo e as turmas antes de confirmar um pedido.
 
 Para solicitações de administrador, habilite cadastro por e-mail com confirmação e configure a URL do site em Authentication → URL Configuration. Configure [SMTP próprio](https://supabase.com/docs/guides/auth/auth-smtp) para enviar confirmações a pessoas de fora da equipe do projeto. O serviço padrão do Supabase restringe os destinatários. Quando necessário, o responsável pelo projeto pode criar contas pelo painel Authentication → Users, verificar a identidade e liberar as turmas em Usuários.
+
+## Tabelas para impressão
+
+Em **Tabelas**, escolha o ano escolar, a turma, o grupo e o modelo. As listas usam os estudantes do cadastro atual em ordem alfabética. Os nomes e registros da planilha original não fazem parte do site. Os 16 modelos ficam divididos entre Diário, Assinaturas, Avaliações, 9º ano e Interclasse. O grupo do 9º ano aparece apenas nas turmas desse ano.
+
+Os campos de frequência e notas servem para anotações independentes. Clique nos cabeçalhos numerados para escrever datas ou títulos. Os valores das fichas não mudam as notas nem o total de faltas em Lançamentos. A ficha da malharia registra remessas por turma. Em turmas vazias, a impressão oferece linhas em branco.
+
+Use **Imprimir / PDF** para gerar uma ficha A4. Aguarde a indicação de sincronização antes de sair. As fichas ficam disponíveis a quem tem acesso à turma. Use dados financeiros e pessoais somente quando autorizados pela escola.
+
+Em uma nova instalação, após perfis.sql, execute novas_turmas.sql para permitir que administradores registrem novas turmas na nuvem. O professor recebe acesso quando o administrador libera a turma em Usuários.
