@@ -1,6 +1,9 @@
 'use strict';
 function modoConta(modo){
   const criar=modo==='criar';
+  ui('mostrarSenha').checked=false;
+  ui('senhaConta').type='password';
+  ui('recuperarSenha').hidden=modo!=='entrar';
   ui('contaForm').hidden=modo==='local';
   ui('loginForm').hidden=modo!=='local';
   ui('abaEntrar').setAttribute('aria-pressed',modo==='entrar');
@@ -74,6 +77,8 @@ ui('contaForm').onsubmit=async e=>{
     const resposta=await fetch(c.url+rota,{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(20000)});
     const auth=await resposta.json();
     if(!resposta.ok){
+      if(resposta.status>=500) throw Error('Serviço de acesso indisponível. Tente novamente em instantes.');
+      if(auth.error_code==='invalid_credentials') throw Error('E-mail ou senha incorretos. Use a senha do Chamada ETI. Para redefini-la, clique em Esqueci minha senha.');
       if(auth.error_code==='email_not_confirmed') throw Error('Se você é professor, aguarde a aprovação da escola. Para cadastro de administrador, confirme o e-mail.');
       if(resposta.status===429) throw Error('Muitas tentativas. Aguarde alguns minutos.');
       if(professor) throw Error('Não foi possível registrar o pedido. Confira o nome, o e-mail e a senha.');
@@ -148,3 +153,25 @@ async function painelContas(){
     }
   }catch(e){area.textContent=e.message;}
 }
+
+ui('mostrarSenha').onchange=e=>{
+  ui('senhaConta').type=e.target.checked?'text':'password';
+};
+ui('recuperarSenha').onclick=async()=>{
+  const email=ui('emailConta'),btn=ui('recuperarSenha'),aviso=ui('avisoConta');
+  if(!email.reportValidity()) return;
+  if(!confirm('Solicitar um link de recuperação para '+email.value.trim()+'?')) return;
+  btn.disabled=true;
+  aviso.textContent='Solicitando o link…';
+  try{
+    const retorno=new URL('.',location.href);
+    const r=await fetch(PROJETO_URL+'/auth/v1/recover?redirect_to='+encodeURIComponent(retorno.href),{
+      method:'POST',headers:{apikey:PROJETO_CHAVE,'Content-Type':'application/json'},
+      body:JSON.stringify({email:email.value.trim()}),signal:AbortSignal.timeout(20000)
+    });
+    aviso.style.color=r.ok?'#14644b':'#a32e32';
+    aviso.textContent=r.ok?'Se a conta estiver cadastrada, confira sua caixa de entrada e o spam. Abra apenas o link mais recente.':
+      r.status===429?'Aguarde alguns minutos antes de solicitar outro link.':'Não foi possível solicitar o link. Confira o e-mail ou procure a administração.';
+  }catch{aviso.textContent='Falha na conexão. Tente novamente.';}
+  finally{btn.disabled=false;}
+};

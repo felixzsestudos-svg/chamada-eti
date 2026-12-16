@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Nova senha • Chamada ETI</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1f4e78;color:#193e61;font:16px/1.5 system-ui;padding:18px}main{background:white;padding:30px;border-radius:16px;width:min(100%,410px)}h1{font-size:24px}input,button{display:block;width:100%;padding:12px;margin:6px 0 16px;border:1px solid #b4c8da;border-radius:8px;font:inherit}button{background:#1f4e78;color:white;cursor:pointer}a{color:#1f4e78}
+</style></head>
+<body><main>
+<strong>Chamada ETI</strong>
+<h1>Redefinir senha</h1>
+<form hidden id="nova">
+<label>Nova senha<input id="senha" type="password" minlength="8" placeholder="Mínimo de 8 caracteres" autocomplete="new-password" required></label>
+<label>Confirmar nova senha<input id="repetir" type="password" minlength="8" autocomplete="new-password" required></label>
+<button id="salvar">Salvar nova senha</button>
+</form>
+<p role="status" id="mensagem"></p>
+<a href="./">Voltar para entrar</a>
+</main>
+<script>
+const PROJETO_URL='https://ijctspglatrqgzuodcfz.supabase.co';
+const PROJETO_CHAVE='sb_publishable_rPG1rGl0DdDLV21Yri9Lww_pWzZDOdt';
+const el=id=>document.getElementById(id);
+const dados=new URLSearchParams(location.hash.slice(1));
+history.replaceState(null,'',location.pathname);
+let acesso=dados.get('type')==='recovery'&&dados.get('access_token');
+const msg=el('mensagem'),form=el('nova');
+const expirou='Link inválido ou expirado. Volte à entrada e solicite outro link.';
+if(!acesso) msg.textContent=expirou;
+else form.hidden=false;
+form.onsubmit=async e=>{
+  e.preventDefault();
+  const password=el('senha').value;
+  if(password!==el('repetir').value){msg.textContent='As senhas não coincidem.';return;}
+  el('salvar').disabled=true;
+  try{
+    const r=await fetch(PROJETO_URL+'/auth/v1/user',{method:'PUT',headers:{apikey:PROJETO_CHAVE,Authorization:'Bearer '+acesso,'Content-Type':'application/json'},body:JSON.stringify({password}),signal:AbortSignal.timeout(20000)});
+    if(!r.ok){
+      msg.textContent=[401,403].includes(r.status)?expirou:'Não foi possível salvar. Escolha uma senha diferente da anterior ou solicite outro link.';
+      return;
+    }
+    form.reset();form.hidden=true;acesso=null;
+    msg.textContent='Senha atualizada. Volte para entrar com a nova senha.';
+  }catch{msg.textContent='Erro de conexão. Tente novamente.';}
+  finally{el('salvar').disabled=false;}
+};
+</script></body></html>
